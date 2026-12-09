@@ -39,7 +39,7 @@ const navigationItems = [
         label: "Geräte",
         icon: Monitor,
         href: "/geraete",
-        enabled: false,
+        enabled: true,
     },
     {
         label: "Prüfungen",
@@ -164,8 +164,8 @@ export default function Sidebar({
                                         isActive ? "page" : undefined
                                     }
                                     className={`${baseClassName} ${isActive
-                                            ? "bg-orange-600 text-white"
-                                            : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                                        ? "bg-orange-600 text-white"
+                                        : "text-gray-400 hover:bg-gray-800 hover:text-white"
                                         }`}
                                 >
                                     <Icon size={20} />
