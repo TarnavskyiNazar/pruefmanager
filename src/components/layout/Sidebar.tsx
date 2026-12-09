@@ -1,4 +1,9 @@
 
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 import {
     LayoutDashboard,
     Building2,
@@ -18,18 +23,50 @@ interface SidebarProps {
 }
 
 const navigationItems = [
-    { label: "Übersicht", icon: LayoutDashboard },
-    { label: "Kunden", icon: Building2 },
-    { label: "Geräte", icon: Monitor },
-    { label: "Prüfungen", icon: ClipboardCheck },
-    { label: "Termine", icon: CalendarDays },
-    { label: "Berichte", icon: FileText },
+    {
+        label: "Übersicht",
+        icon: LayoutDashboard,
+        href: "/",
+        enabled: true,
+    },
+    {
+        label: "Kunden",
+        icon: Building2,
+        href: "/kunden",
+        enabled: true,
+    },
+    {
+        label: "Geräte",
+        icon: Monitor,
+        href: "/geraete",
+        enabled: false,
+    },
+    {
+        label: "Prüfungen",
+        icon: ClipboardCheck,
+        href: "/pruefungen",
+        enabled: false,
+    },
+    {
+        label: "Termine",
+        icon: CalendarDays,
+        href: "/termine",
+        enabled: false,
+    },
+    {
+        label: "Berichte",
+        icon: FileText,
+        href: "/berichte",
+        enabled: false,
+    },
 ];
 
 export default function Sidebar({
     isOpen,
     onClose,
 }: SidebarProps) {
+    const pathname = usePathname();
+
     return (
         <>
             {/* Mobile overlay */}
@@ -90,27 +127,51 @@ export default function Sidebar({
                     </p>
 
                     <div className="space-y-2">
-                        {navigationItems.map((item, index) => {
+                        {navigationItems.map((item) => {
                             const Icon = item.icon;
-                            const isActive = index === 0;
+
+                            const isActive =
+                                item.href === "/"
+                                    ? pathname === "/"
+                                    : pathname === item.href ||
+                                    pathname.startsWith(
+                                        `${item.href}/`
+                                    );
+
+                            const baseClassName =
+                                "flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors";
+
+                            if (!item.enabled) {
+                                return (
+                                    <button
+                                        key={item.label}
+                                        type="button"
+                                        disabled
+                                        className={`${baseClassName} cursor-not-allowed text-gray-400`}
+                                    >
+                                        <Icon size={20} />
+                                        <span>{item.label}</span>
+                                    </button>
+                                );
+                            }
 
                             return (
-                                <button
+                                <Link
                                     key={item.label}
-                                    type="button"
-                                    disabled={!isActive}
+                                    href={item.href}
                                     onClick={onClose}
                                     aria-current={
                                         isActive ? "page" : undefined
                                     }
-                                    className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${isActive
+                                    className={`${baseClassName} ${isActive
                                             ? "bg-orange-600 text-white"
-                                            : "text-gray-400 disabled:cursor-not-allowed"
+                                            : "text-gray-400 hover:bg-gray-800 hover:text-white"
                                         }`}
                                 >
                                     <Icon size={20} />
+
                                     <span>{item.label}</span>
-                                </button>
+                                </Link>
                             );
                         })}
                     </div>
