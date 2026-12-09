@@ -45,7 +45,7 @@ const navigationItems = [
         label: "Prüfungen",
         icon: ClipboardCheck,
         href: "/pruefungen",
-        enabled: false,
+        enabled: true,
     },
     {
         label: "Termine",
