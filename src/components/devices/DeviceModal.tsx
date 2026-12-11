@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X, Save, Monitor } from "lucide-react";
+import { X, Save, Monitor, LoaderCircle } from "lucide-react";
 
 import type {
     Device,
@@ -11,13 +11,16 @@ import type {
 } from "@/types/device";
 
 import type { Customer } from "@/types/customer";
+import type { DevicePayload } from "@/lib/devices-api";
 
 interface DeviceModalProps {
     device?: Device;
     customers: Customer[];
     devices: Device[];
+    isSaving: boolean;
+    serverError: string;
     onClose: () => void;
-    onSave: (device: Device) => void;
+    onSave: (device: DevicePayload) => Promise<void>;
 }
 
 const categories: DeviceCategory[] = [
@@ -35,7 +38,7 @@ const statuses: DeviceStatus[] = [
 ];
 
 const inputClassName =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:cursor-not-allowed disabled:bg-gray-100";
 
 const labelClassName =
     "mb-1.5 block text-sm font-medium text-gray-700";
@@ -44,12 +47,12 @@ export default function DeviceModal({
     device,
     customers,
     devices,
+    isSaving,
+    serverError,
     onClose,
     onSave,
 }: DeviceModalProps) {
-    const [formData, setFormData] = useState<
-        Omit<Device, "id" | "createdAt">
-    >({
+    const [formData, setFormData] = useState<DevicePayload>({
         customerId: device?.customerId ?? "",
         name: device?.name ?? "",
         inventoryNumber: device?.inventoryNumber ?? "",
@@ -67,11 +70,13 @@ export default function DeviceModal({
     const [error, setError] = useState("");
 
     const isEditing = Boolean(device);
+    const displayedError = error || serverError;
 
     // Update individual form fields
-    function updateField<K extends keyof typeof formData>(
+
+    function updateField<K extends keyof DevicePayload>(
         field: K,
-        value: (typeof formData)[K]
+        value: DevicePayload[K]
     ) {
         setFormData((previous) => ({
             ...previous,
@@ -81,11 +86,24 @@ export default function DeviceModal({
         setError("");
     }
 
+    // Close modal
+
+    function handleClose() {
+        if (!isSaving) {
+            onClose();
+        }
+    }
+
     // Validate and save device
-    function handleSubmit(
+
+    async function handleSubmit(
         event: FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
+
+        if (isSaving) {
+            return;
+        }
 
         setError("");
 
@@ -137,9 +155,8 @@ export default function DeviceModal({
             return;
         }
 
-        const savedDevice: Device = {
+        const payload: DevicePayload = {
             ...formData,
-            id: device?.id ?? crypto.randomUUID(),
             name: formData.name.trim(),
             inventoryNumber: formData.inventoryNumber.trim(),
             serialNumber: formData.serialNumber.trim(),
@@ -147,32 +164,31 @@ export default function DeviceModal({
             model: formData.model.trim(),
             location: formData.location.trim(),
             notes: formData.notes.trim(),
-            createdAt:
-                device?.createdAt ??
-                new Date().toISOString(),
         };
 
-        onSave(savedDevice);
+        await onSave(payload);
     }
 
     return (
         <div
             className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4"
-            onClick={onClose}
+            onClick={handleClose}
         >
             <section
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="device-modal-title"
+                aria-busy={isSaving}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => {
                     if (event.key === "Escape") {
-                        onClose();
+                        handleClose();
                     }
                 }}
                 className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-xl"
             >
                 {/* Header */}
+
                 <div className="flex items-center justify-between gap-4 border-b border-gray-200 p-6">
                     <div className="flex items-center gap-3">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
@@ -197,18 +213,22 @@ export default function DeviceModal({
 
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleClose}
+                        disabled={isSaving}
                         aria-label="Schließen"
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <X size={22} />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit}>
-                    <div className="space-y-6 p-6">
-
+                    <fieldset
+                        disabled={isSaving}
+                        className="min-w-0 space-y-6 p-6"
+                    >
                         {/* Customer assignment */}
+
                         <div>
                             <h3 className="mb-4 font-semibold text-gray-900">
                                 Kundenzuordnung
@@ -252,6 +272,7 @@ export default function DeviceModal({
                         </div>
 
                         {/* General device information */}
+
                         <div className="space-y-4 border-t border-gray-200 pt-5">
                             <h3 className="font-semibold text-gray-900">
                                 Allgemeine Gerätedaten
@@ -431,6 +452,7 @@ export default function DeviceModal({
                         </div>
 
                         {/* Inspection information */}
+
                         <div className="space-y-4 border-t border-gray-200 pt-5">
                             <h3 className="font-semibold text-gray-900">
                                 Prüfinformationen
@@ -540,36 +562,49 @@ export default function DeviceModal({
                             </div>
                         </div>
 
-                        {/* Validation error */}
-                        {error && (
+                        {/* Validation and server errors */}
+
+                        {displayedError && (
                             <p
                                 role="alert"
-                                className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+                                className="whitespace-pre-line rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                             >
-                                {error}
+                                {displayedError}
                             </p>
                         )}
-                    </div>
+                    </fieldset>
 
                     {/* Footer */}
+
                     <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-gray-50 p-6">
                         <button
                             type="button"
-                            onClick={onClose}
-                            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                            onClick={handleClose}
+                            disabled={isSaving}
+                            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Abbrechen
                         </button>
 
                         <button
                             type="submit"
-                            className="flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-700"
+                            disabled={isSaving}
+                            className="flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            <Save size={18} />
+                            {isSaving ? (
+                                <LoaderCircle
+                                    size={18}
+                                    className="animate-spin"
+                                />
+                            ) : (
+                                <Save size={18} />
+                            )}
 
-                            {isEditing
-                                ? "Änderungen speichern"
-                                : "Gerät speichern"}
+                            {isSaving
+                                ? "Wird gespeichert..."
+                                : isEditing
+                                    ? "Änderungen speichern"
+                                    : "Gerät speichern"}
                         </button>
                     </div>
                 </form>

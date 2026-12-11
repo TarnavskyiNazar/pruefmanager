@@ -1,19 +1,24 @@
-
+import Link from "next/link";
 import { CalendarDays, ArrowRight } from "lucide-react";
 
-import { upcomingInspections } from "@/data/upcomingInspections";
-import type { InspectionPriority } from "@/types/inspection";
+import type {
+    DashboardUpcomingInspection,
+    UpcomingPriority,
+} from "@/lib/dashboard";
 
-const priorityStyles: Record<InspectionPriority, string> = {
-    Dringend: "bg-red-100 text-red-700",
+interface UpcomingInspectionsProps {
+    inspections: DashboardUpcomingInspection[];
+}
+
+const priorityStyles: Record<UpcomingPriority, string> = {
+    Überfällig: "bg-red-100 text-red-700",
+    Dringend: "bg-orange-100 text-orange-700",
     Geplant: "bg-blue-100 text-blue-700",
 };
 
-export default function UpcomingInspections() {
-    const sortedInspections = [...upcomingInspections].sort(
-        (a, b) => a.date.localeCompare(b.date)
-    );
-
+export default function UpcomingInspections({
+    inspections,
+}: UpcomingInspectionsProps) {
     return (
         <section className="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
             {/* Heading */}
@@ -24,7 +29,7 @@ export default function UpcomingInspections() {
                     </h2>
 
                     <p className="mt-1 text-sm text-gray-500">
-                        Die nächsten geplanten Prüftermine
+                        Anstehende und überfällige Prüftermine
                     </p>
                 </div>
 
@@ -35,74 +40,102 @@ export default function UpcomingInspections() {
 
             {/* Inspection list */}
             <div className="mt-5 flex-1 divide-y divide-gray-100">
-                {sortedInspections.map((inspection) => {
-                    const date = new Date(
-                        `${inspection.date}T00:00:00`
-                    );
+                {inspections.length === 0 ? (
+                    <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
+                        <CalendarDays
+                            size={36}
+                            className="text-gray-300"
+                        />
 
-                    const day = date.toLocaleDateString("de-DE", {
-                        day: "2-digit",
-                    });
+                        <p className="text-sm font-medium text-gray-700">
+                            Keine anstehenden Prüfungen
+                        </p>
 
-                    const month = date
-                        .toLocaleDateString("de-DE", {
-                            month: "short",
-                        })
-                        .replace(".", "")
-                        .toUpperCase();
+                        <p className="text-xs text-gray-500">
+                            Derzeit sind keine Prüftermine vorhanden.
+                        </p>
+                    </div>
+                ) : (
+                    inspections.map((inspection) => {
+                        const date = new Date(
+                            `${inspection.date}T00:00:00`
+                        );
 
-                    return (
-                        <article
-                            key={inspection.id}
-                            className="flex flex-wrap items-center gap-3 py-4 sm:flex-nowrap"
-                        >
-                            {/* Date */}
-                            <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg bg-gray-100">
-                                <span className="text-xl font-bold text-gray-900">
-                                    {day}
-                                </span>
+                        const day = date.toLocaleDateString("de-DE", {
+                            day: "2-digit",
+                        });
 
-                                <span className="text-xs font-medium text-gray-500">
-                                    {month}
-                                </span>
-                            </div>
+                        const month = date
+                            .toLocaleDateString("de-DE", {
+                                month: "short",
+                            })
+                            .replace(".", "")
+                            .toUpperCase();
 
-                            {/* Inspection information */}
-                            <div className="min-w-0 flex-1">
-                                <h3 className="text-sm font-semibold text-gray-900">
-                                    {inspection.title}
-                                </h3>
+                        const year = date.getFullYear();
 
-                                <p className="mt-1 text-xs text-gray-500">
-                                    {inspection.customer}
-                                </p>
-
-                                <p className="mt-1 text-xs text-gray-500">
-                                    {inspection.deviceCount} Geräte
-                                </p>
-                            </div>
-
-                            {/* Priority */}
-                            <span
-                                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${priorityStyles[inspection.priority]}`}
+                        return (
+                            <article
+                                key={inspection.id}
+                                className="flex flex-wrap items-center gap-3 py-4 sm:flex-nowrap"
                             >
-                                {inspection.priority}
-                            </span>
-                        </article>
-                    );
-                })}
+                                {/* Date */}
+                                <div
+                                    className={`flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-lg ${inspection.priority === "Überfällig"
+                                            ? "bg-red-50 text-red-700"
+                                            : "bg-gray-100 text-gray-900"
+                                        }`}
+                                >
+                                    <span className="text-xl font-bold">
+                                        {day}
+                                    </span>
+
+                                    <span className="text-xs font-medium">
+                                        {month}
+                                    </span>
+
+                                    <span className="text-[10px]">
+                                        {year}
+                                    </span>
+                                </div>
+
+                                {/* Inspection information */}
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="wrap-break-word text-sm font-semibold text-gray-900">
+                                        {inspection.title}
+                                    </h3>
+
+                                    <p className="mt-1 wrap-break-word text-xs text-gray-500">
+                                        {inspection.customer}
+                                    </p>
+
+                                    <p className="mt-1 font-mono text-xs text-gray-500">
+                                        {inspection.inventoryNumber}
+                                    </p>
+                                </div>
+
+                                {/* Priority */}
+                                <span
+                                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${priorityStyles[inspection.priority]
+                                        }`}
+                                >
+                                    {inspection.priority}
+                                </span>
+                            </article>
+                        );
+                    })
+                )}
             </div>
 
             {/* Footer */}
             <div className="mt-4 border-t border-gray-200 pt-4">
-                <button
-                    type="button"
-                    disabled
-                    className="flex w-full items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-orange-600 disabled:cursor-not-allowed"
+                <Link
+                    href="/geraete"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-orange-600 transition-colors hover:bg-orange-50"
                 >
-                    Alle Termine anzeigen
+                    Alle Geräte anzeigen
                     <ArrowRight size={17} />
-                </button>
+                </Link>
             </div>
         </section>
     );

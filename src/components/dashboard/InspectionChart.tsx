@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -9,34 +8,39 @@ import {
     Tooltip,
 } from "recharts";
 
-const inspectionData = [
-    {
-        name: "Bestanden",
-        value: 96,
-        color: "#16a34a",
-    },
-    {
-        name: "Ausstehend",
-        value: 24,
-        color: "#f59e0b",
-    },
-    {
-        name: "Nicht bestanden",
-        value: 8,
-        color: "#dc2626",
-    },
-];
+import type { DashboardStats } from "@/lib/dashboard";
 
-export default function InspectionChart() {
-    const total = inspectionData.reduce(
-        (sum, item) => sum + item.value,
-        0
+interface InspectionChartProps {
+    stats: DashboardStats;
+}
+
+export default function InspectionChart({
+    stats,
+}: InspectionChartProps) {
+    const inspectionData = [
+        {
+            name: "Bestanden",
+            value: stats.passedInspections,
+            color: "#16a34a",
+        },
+        {
+            name: "Ausstehend",
+            value: stats.pendingInspections,
+            color: "#f59e0b",
+        },
+        {
+            name: "Nicht bestanden",
+            value: stats.failedInspections,
+            color: "#dc2626",
+        },
+    ];
+
+    const total = stats.totalInspections;
+    const successRate = stats.successRate;
+
+    const chartData = inspectionData.filter(
+        (item) => item.value > 0
     );
-
-    const successRate =
-        total > 0
-            ? (inspectionData[0].value / total) * 100
-            : 0;
 
     return (
         <section className="min-w-0 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -54,30 +58,39 @@ export default function InspectionChart() {
             {/* Chart and legend */}
             <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
                 <div className="relative h-64 min-w-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={inspectionData}
-                                dataKey="value"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                innerRadius="60%"
-                                outerRadius="85%"
-                                paddingAngle={3}
-                                stroke="none"
-                            >
-                                {inspectionData.map((item) => (
-                                    <Cell
-                                        key={item.name}
-                                        fill={item.color}
-                                    />
-                                ))}
-                            </Pie>
+                    {total > 0 ? (
+                        <ResponsiveContainer
+                            width="100%"
+                            height="100%"
+                        >
+                            <PieChart>
+                                <Pie
+                                    data={chartData}
+                                    dataKey="value"
+                                    nameKey="name"
+                                    cx="50%"
+                                    cy="50%"
+                                    innerRadius="60%"
+                                    outerRadius="85%"
+                                    paddingAngle={3}
+                                    stroke="none"
+                                >
+                                    {chartData.map((item) => (
+                                        <Cell
+                                            key={item.name}
+                                            fill={item.color}
+                                        />
+                                    ))}
+                                </Pie>
 
-                            <Tooltip />
-                        </PieChart>
-                    </ResponsiveContainer>
+                                <Tooltip />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    ) : (
+                        <div className="flex h-full items-center justify-center">
+                            <div className="h-48 w-48 rounded-full border-[28px] border-gray-100" />
+                        </div>
+                    )}
 
                     {/* Total inside chart */}
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -86,7 +99,7 @@ export default function InspectionChart() {
                         </span>
 
                         <span className="text-xs text-gray-500">
-                            Geräte insgesamt
+                            Prüfungen insgesamt
                         </span>
                     </div>
                 </div>
@@ -118,9 +131,12 @@ export default function InspectionChart() {
                                         </p>
 
                                         <p className="text-xs text-gray-500">
-                                            {percentage.toLocaleString("de-DE", {
-                                                maximumFractionDigits: 2,
-                                            })}
+                                            {percentage.toLocaleString(
+                                                "de-DE",
+                                                {
+                                                    maximumFractionDigits: 2,
+                                                }
+                                            )}
                                             %
                                         </p>
                                     </div>
@@ -135,9 +151,16 @@ export default function InspectionChart() {
                 </div>
             </div>
 
+            {/* Empty state */}
+            {total === 0 && (
+                <p className="mt-4 text-center text-sm text-gray-500">
+                    Es sind noch keine Prüfungen vorhanden.
+                </p>
+            )}
+
             {/* Success rate */}
             <div className="mt-6 border-t border-gray-200 pt-5">
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex items-center justify-between gap-3">
                     <span className="text-sm font-medium text-gray-600">
                         Anteil bestandener Prüfungen
                     </span>
@@ -160,7 +183,9 @@ export default function InspectionChart() {
                 >
                     <div
                         className="h-full rounded-full bg-green-600 transition-all"
-                        style={{ width: `${successRate}%` }}
+                        style={{
+                            width: `${successRate}%`,
+                        }}
                     />
                 </div>
             </div>
