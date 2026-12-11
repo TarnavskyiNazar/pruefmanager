@@ -1,8 +1,10 @@
-
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { X, Save, ClipboardCheck } from "lucide-react";
+import { useState, useRef, type FormEvent } from "react";
+import { X, Save, ClipboardCheck, LoaderCircle } from "lucide-react";
+
+import { ApiError } from "@/lib/api";
+import type { InspectionPayload } from "@/lib/inspections-api";
 
 import type {
     InspectionRecord,
@@ -19,7 +21,7 @@ interface InspectionModalProps {
     devices: Device[];
     customers: Customer[];
     onClose: () => void;
-    onSave: (inspection: InspectionRecord) => void;
+    onSave: (data: InspectionPayload) => Promise<void>;
 }
 
 const inspectionTypes: InspectionType[] = [
@@ -35,19 +37,18 @@ const inspectionStatuses: InspectionStatus[] = [
 ];
 
 const inputClassName =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:bg-gray-100";
 
 const labelClassName =
     "mb-1.5 block text-sm font-medium text-gray-700";
 
 function getTodayDate() {
-    const today = new Date();
-
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const day = String(today.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Europe/Berlin",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(new Date());
 }
 
 export default function InspectionModal({
@@ -58,9 +59,7 @@ export default function InspectionModal({
     onClose,
     onSave,
 }: InspectionModalProps) {
-    const [formData, setFormData] = useState<
-        Omit<InspectionRecord, "id" | "createdAt">
-    >({
+    const [formData, setFormData] = useState<InspectionPayload>({
         deviceId: inspection?.deviceId ?? "",
         inspectionNumber: inspection?.inspectionNumber ?? "",
         type: inspection?.type ?? "Wiederholungsprüfung",
@@ -74,23 +73,23 @@ export default function InspectionModal({
     });
 
     const [error, setError] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
+    const savingRef = useRef(false);
 
     const isEditing = Boolean(inspection);
+    const isCompleted = formData.status !== "Ausstehend";
 
-    // Selected device and customer
     const selectedDevice = devices.find(
         (device) => device.id === formData.deviceId
     );
 
     const selectedCustomer = customers.find(
-        (customer) =>
-            customer.id === selectedDevice?.customerId
+        (customer) => customer.id === selectedDevice?.customerId
     );
 
-    // Update form fields
-    function updateField<K extends keyof typeof formData>(
+    function updateField<K extends keyof InspectionPayload>(
         field: K,
-        value: (typeof formData)[K]
+        value: InspectionPayload[K]
     ) {
         setFormData((previous) => ({
             ...previous,
@@ -100,11 +99,18 @@ export default function InspectionModal({
         setError("");
     }
 
-    // Validate and save inspection
-    function handleSubmit(
+    function handleClose() {
+        if (!savingRef.current) {
+            onClose();
+        }
+    }
+
+    async function handleSubmit(
         event: FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
+
+        if (savingRef.current) return;
 
         setError("");
 
@@ -113,16 +119,12 @@ export default function InspectionModal({
             !formData.inspectionNumber.trim() ||
             !formData.inspectionDate
         ) {
-            setError(
-                "Bitte füllen Sie alle Pflichtfelder aus."
-            );
+            setError("Bitte füllen Sie alle Pflichtfelder aus.");
             return;
         }
 
         if (!selectedDevice) {
-            setError(
-                "Bitte wählen Sie ein gültiges Gerät aus."
-            );
+            setError("Bitte wählen Sie ein gültiges Gerät aus.");
             return;
         }
 
@@ -134,22 +136,12 @@ export default function InspectionModal({
         );
 
         if (inspectionNumberExists) {
-            setError(
-                "Diese Prüfnummer ist bereits vergeben."
-            );
+            setError("Diese Prüfnummer ist bereits vergeben.");
             return;
         }
 
-        const isCompleted =
-            formData.status !== "Ausstehend";
-
-        if (
-            isCompleted &&
-            !formData.inspector.trim()
-        ) {
-            setError(
-                "Bitte geben Sie den Namen des Prüfers ein."
-            );
+        if (isCompleted && !formData.inspector.trim()) {
+            setError("Bitte geben Sie den Namen des Prüfers ein.");
             return;
         }
 
@@ -183,35 +175,52 @@ export default function InspectionModal({
             return;
         }
 
-        const savedInspection: InspectionRecord = {
+        const payload: InspectionPayload = {
             ...formData,
-            id: inspection?.id ?? crypto.randomUUID(),
             inspectionNumber: formData.inspectionNumber.trim(),
             inspector: formData.inspector.trim(),
             findings: formData.findings.trim(),
             measures: formData.measures.trim(),
             notes: formData.notes.trim(),
-            createdAt:
-                inspection?.createdAt ??
-                new Date().toISOString(),
         };
 
-        onSave(savedInspection);
+        savingRef.current = true;
+        setIsSaving(true);
+
+        try {
+            await onSave(payload);
+        } catch (error) {
+            if (error instanceof ApiError) {
+                setError(
+                    error.details.length > 0
+                        ? error.details.map((detail) => detail.message).join(" ")
+                        : error.message
+                );
+            } else {
+                setError(
+                    "Die Prüfung konnte nicht gespeichert werden."
+                );
+            }
+        } finally {
+            savingRef.current = false;
+            setIsSaving(false);
+        }
     }
 
     return (
         <div
             className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4"
-            onClick={onClose}
+            onClick={handleClose}
         >
             <section
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="inspection-modal-title"
+                aria-busy={isSaving}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => {
                     if (event.key === "Escape") {
-                        onClose();
+                        handleClose();
                     }
                 }}
                 className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-xl"
@@ -241,17 +250,20 @@ export default function InspectionModal({
 
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleClose}
+                        disabled={isSaving}
                         aria-label="Schließen"
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <X size={22} />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit}>
-                    <div className="space-y-6 p-4 sm:p-6">
-
+                    <fieldset
+                        disabled={isSaving}
+                        className="min-w-0 space-y-6 p-4 sm:p-6"
+                    >
                         {/* Device assignment */}
                         <div className="space-y-4">
                             <h3 className="font-semibold text-gray-900">
@@ -270,10 +282,7 @@ export default function InspectionModal({
                                     id="inspectionDevice"
                                     value={formData.deviceId}
                                     onChange={(event) =>
-                                        updateField(
-                                            "deviceId",
-                                            event.target.value
-                                        )
+                                        updateField("deviceId", event.target.value)
                                     }
                                     required
                                     className={inputClassName}
@@ -287,21 +296,18 @@ export default function InspectionModal({
                                             key={device.id}
                                             value={device.id}
                                         >
-                                            {device.name} –{" "}
-                                            {device.inventoryNumber}
+                                            {device.name} – {device.inventoryNumber}
                                         </option>
                                     ))}
                                 </select>
                             </div>
 
-                            {/* Automatically display customer */}
                             {selectedDevice && (
                                 <div className="grid grid-cols-1 gap-4 rounded-lg border border-orange-100 bg-orange-50 p-4 sm:grid-cols-2">
                                     <div>
                                         <p className="text-xs font-medium text-orange-700">
                                             Zugeordneter Kunde
                                         </p>
-
                                         <p className="mt-1 wrap-break-word text-sm font-semibold text-gray-900">
                                             {selectedCustomer?.companyName ??
                                                 "Unbekannter Kunde"}
@@ -312,7 +318,6 @@ export default function InspectionModal({
                                         <p className="text-xs font-medium text-orange-700">
                                             Standort
                                         </p>
-
                                         <p className="mt-1 wrap-break-word text-sm font-semibold text-gray-900">
                                             {selectedDevice.location || "—"}
                                         </p>
@@ -322,7 +327,6 @@ export default function InspectionModal({
                                         <p className="text-xs font-medium text-orange-700">
                                             Inventarnummer
                                         </p>
-
                                         <p className="mt-1 text-sm font-semibold text-gray-900">
                                             {selectedDevice.inventoryNumber}
                                         </p>
@@ -332,7 +336,6 @@ export default function InspectionModal({
                                         <p className="text-xs font-medium text-orange-700">
                                             Gerätestatus
                                         </p>
-
                                         <p className="mt-1 text-sm font-semibold text-gray-900">
                                             {selectedDevice.status}
                                         </p>
@@ -392,10 +395,7 @@ export default function InspectionModal({
                                         className={inputClassName}
                                     >
                                         {inspectionTypes.map((type) => (
-                                            <option
-                                                key={type}
-                                                value={type}
-                                            >
+                                            <option key={type} value={type}>
                                                 {type}
                                             </option>
                                         ))}
@@ -414,6 +414,7 @@ export default function InspectionModal({
                                         id="inspectionDate"
                                         type="date"
                                         value={formData.inspectionDate}
+                                        max={isCompleted ? getTodayDate() : undefined}
                                         onChange={(event) =>
                                             updateField(
                                                 "inspectionDate",
@@ -436,10 +437,7 @@ export default function InspectionModal({
                                     <input
                                         id="nextInspectionDate"
                                         type="date"
-                                        min={
-                                            formData.inspectionDate ||
-                                            undefined
-                                        }
+                                        min={formData.inspectionDate || undefined}
                                         value={formData.nextInspectionDate}
                                         onChange={(event) =>
                                             updateField(
@@ -457,10 +455,7 @@ export default function InspectionModal({
                                     htmlFor="inspector"
                                     className={labelClassName}
                                 >
-                                    Prüfer
-                                    {formData.status !== "Ausstehend"
-                                        ? " *"
-                                        : ""}
+                                    Prüfer{isCompleted ? " *" : ""}
                                 </label>
 
                                 <input
@@ -468,15 +463,10 @@ export default function InspectionModal({
                                     type="text"
                                     value={formData.inspector}
                                     onChange={(event) =>
-                                        updateField(
-                                            "inspector",
-                                            event.target.value
-                                        )
+                                        updateField("inspector", event.target.value)
                                     }
                                     placeholder="Vor- und Nachname"
-                                    required={
-                                        formData.status !== "Ausstehend"
-                                    }
+                                    required={isCompleted}
                                     className={inputClassName}
                                 />
                             </div>
@@ -508,10 +498,7 @@ export default function InspectionModal({
                                     className={inputClassName}
                                 >
                                     {inspectionStatuses.map((status) => (
-                                        <option
-                                            key={status}
-                                            value={status}
-                                        >
+                                        <option key={status} value={status}>
                                             {status}
                                         </option>
                                     ))}
@@ -523,9 +510,8 @@ export default function InspectionModal({
                                     role="status"
                                     className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                                 >
-                                    Bitte dokumentieren Sie die
-                                    festgestellten Mängel und
-                                    erforderlichen Maßnahmen.
+                                    Bitte dokumentieren Sie die festgestellten
+                                    Mängel und erforderlichen Maßnahmen.
                                 </div>
                             )}
 
@@ -535,9 +521,7 @@ export default function InspectionModal({
                                     className={labelClassName}
                                 >
                                     Prüfbefund / Festgestellte Mängel
-                                    {formData.status === "Nicht bestanden"
-                                        ? " *"
-                                        : ""}
+                                    {formData.status === "Nicht bestanden" ? " *" : ""}
                                 </label>
 
                                 <textarea
@@ -545,14 +529,9 @@ export default function InspectionModal({
                                     rows={3}
                                     value={formData.findings}
                                     onChange={(event) =>
-                                        updateField(
-                                            "findings",
-                                            event.target.value
-                                        )
+                                        updateField("findings", event.target.value)
                                     }
-                                    required={
-                                        formData.status === "Nicht bestanden"
-                                    }
+                                    required={formData.status === "Nicht bestanden"}
                                     placeholder="Ergebnisse und festgestellte Mängel..."
                                     className={`${inputClassName} resize-y`}
                                 />
@@ -571,10 +550,7 @@ export default function InspectionModal({
                                     rows={3}
                                     value={formData.measures}
                                     onChange={(event) =>
-                                        updateField(
-                                            "measures",
-                                            event.target.value
-                                        )
+                                        updateField("measures", event.target.value)
                                     }
                                     placeholder="z. B. Reparatur oder Nachprüfung..."
                                     className={`${inputClassName} resize-y`}
@@ -594,10 +570,7 @@ export default function InspectionModal({
                                     rows={3}
                                     value={formData.notes}
                                     onChange={(event) =>
-                                        updateField(
-                                            "notes",
-                                            event.target.value
-                                        )
+                                        updateField("notes", event.target.value)
                                     }
                                     placeholder="Zusätzliche Informationen..."
                                     className={`${inputClassName} resize-y`}
@@ -605,7 +578,6 @@ export default function InspectionModal({
                             </div>
                         </div>
 
-                        {/* Validation error */}
                         {error && (
                             <p
                                 role="alert"
@@ -614,27 +586,35 @@ export default function InspectionModal({
                                 {error}
                             </p>
                         )}
-                    </div>
+                    </fieldset>
 
                     {/* Footer */}
                     <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 sm:p-6">
                         <button
                             type="button"
-                            onClick={onClose}
-                            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                            onClick={handleClose}
+                            disabled={isSaving}
+                            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Abbrechen
                         </button>
 
                         <button
                             type="submit"
-                            className="flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-700"
+                            disabled={isSaving}
+                            className="flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            <Save size={18} />
+                            {isSaving ? (
+                                <LoaderCircle size={18} className="animate-spin" />
+                            ) : (
+                                <Save size={18} />
+                            )}
 
-                            {isEditing
-                                ? "Änderungen speichern"
-                                : "Prüfung speichern"}
+                            {isSaving
+                                ? "Wird gespeichert..."
+                                : isEditing
+                                    ? "Änderungen speichern"
+                                    : "Prüfung speichern"}
                         </button>
                     </div>
                 </form>

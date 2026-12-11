@@ -1,4 +1,3 @@
-
 import {
     Monitor,
     CircleCheck,
@@ -7,8 +6,15 @@ import {
 } from "lucide-react";
 
 import StatCard from "@/components/ui/StatCard";
+import type { DashboardStats } from "@/lib/dashboard";
 
-export default function StatsOverview() {
+interface StatsOverviewProps {
+    stats: DashboardStats;
+}
+
+export default function StatsOverview({
+    stats,
+}: StatsOverviewProps) {
     return (
         <section
             aria-label="Prüfstatistik"
@@ -16,7 +22,7 @@ export default function StatsOverview() {
         >
             <StatCard
                 title="Geräte insgesamt"
-                value={128}
+                value={stats.totalDevices}
                 description="Registrierte Geräte"
                 icon={Monitor}
                 color="blue"
@@ -24,7 +30,7 @@ export default function StatsOverview() {
 
             <StatCard
                 title="Bestanden"
-                value={96}
+                value={stats.passedInspections}
                 description="Erfolgreiche Prüfungen"
                 icon={CircleCheck}
                 color="green"
@@ -32,7 +38,7 @@ export default function StatsOverview() {
 
             <StatCard
                 title="Ausstehend"
-                value={24}
+                value={stats.pendingInspections}
                 description="Offene Prüfungen"
                 icon={Clock}
                 color="orange"
@@ -40,8 +46,8 @@ export default function StatsOverview() {
 
             <StatCard
                 title="Nicht bestanden"
-                value={8}
-                description="Geräte mit Mängeln"
+                value={stats.failedInspections}
+                description="Nicht bestandene Prüfungen"
                 icon={CircleAlert}
                 color="red"
             />

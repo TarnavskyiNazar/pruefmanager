@@ -2,27 +2,33 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X, Save, Building2 } from "lucide-react";
+import { X, Save, Building2, LoaderCircle } from "lucide-react";
 
 import type {
     Customer,
     CustomerStatus,
 } from "@/types/customer";
 
+import type { CustomerPayload } from "@/lib/customers-api";
+
 interface CustomerModalProps {
     customer?: Customer;
+    isSaving: boolean;
+    serverError: string;
     onClose: () => void;
-    onSave: (customer: Customer) => void;
+    onSave: (customer: CustomerPayload) => Promise<void>;
 }
 
 const inputClassName =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:cursor-not-allowed disabled:bg-gray-100";
 
 const labelClassName =
     "mb-1.5 block text-sm font-medium text-gray-700";
 
 export default function CustomerModal({
     customer,
+    isSaving,
+    serverError,
     onClose,
     onSave,
 }: CustomerModalProps) {
@@ -61,9 +67,22 @@ export default function CustomerModal({
     const [error, setError] = useState("");
 
     const isEditing = Boolean(customer);
+    const displayedError = error || serverError;
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    function handleClose() {
+        if (!isSaving) {
+            onClose();
+        }
+    }
+
+    async function handleSubmit(
+        event: FormEvent<HTMLFormElement>
+    ) {
         event.preventDefault();
+
+        if (isSaving) {
+            return;
+        }
 
         setError("");
 
@@ -84,8 +103,7 @@ export default function CustomerModal({
             return;
         }
 
-        const savedCustomer: Customer = {
-            id: customer?.id ?? crypto.randomUUID(),
+        const payload: CustomerPayload = {
             companyName: companyName.trim(),
             contactPerson: contactPerson.trim(),
             email: email.trim(),
@@ -94,28 +112,25 @@ export default function CustomerModal({
             postalCode: postalCode.trim(),
             city: city.trim(),
             status,
-            deviceCount: customer?.deviceCount ?? 0,
-            createdAt:
-                customer?.createdAt ??
-                new Date().toISOString(),
         };
 
-        onSave(savedCustomer);
+        await onSave(payload);
     }
 
     return (
         <div
             className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4"
-            onClick={onClose}
+            onClick={handleClose}
         >
             <section
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="customer-modal-title"
+                aria-busy={isSaving}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => {
                     if (event.key === "Escape") {
-                        onClose();
+                        handleClose();
                     }
                 }}
                 className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl"
@@ -145,9 +160,10 @@ export default function CustomerModal({
 
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleClose}
+                        disabled={isSaving}
                         aria-label="Schließen"
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <X size={22} />
                     </button>
@@ -155,7 +171,10 @@ export default function CustomerModal({
 
                 {/* Form */}
                 <form onSubmit={handleSubmit}>
-                    <div className="space-y-5 p-6">
+                    <fieldset
+                        disabled={isSaving}
+                        className="min-w-0 space-y-5 p-6"
+                    >
                         <div>
                             <label
                                 htmlFor="companyName"
@@ -173,6 +192,7 @@ export default function CustomerModal({
                                 }
                                 placeholder="z. B. Muster GmbH"
                                 required
+                                maxLength={200}
                                 className={inputClassName}
                             />
                         </div>
@@ -194,6 +214,7 @@ export default function CustomerModal({
                                 }
                                 placeholder="Max Müller"
                                 required
+                                maxLength={200}
                                 className={inputClassName}
                             />
                         </div>
@@ -235,6 +256,7 @@ export default function CustomerModal({
                                         setPhone(event.target.value)
                                     }
                                     placeholder="+49 521 ..."
+                                    maxLength={50}
                                     className={inputClassName}
                                 />
                             </div>
@@ -256,6 +278,7 @@ export default function CustomerModal({
                                     setStreet(event.target.value)
                                 }
                                 placeholder="Musterstraße 12"
+                                maxLength={200}
                                 className={inputClassName}
                             />
                         </div>
@@ -299,6 +322,7 @@ export default function CustomerModal({
                                         setCity(event.target.value)
                                     }
                                     placeholder="Bielefeld"
+                                    maxLength={200}
                                     className={inputClassName}
                                 />
                             </div>
@@ -332,35 +356,46 @@ export default function CustomerModal({
                             </select>
                         </div>
 
-                        {error && (
+                        {displayedError && (
                             <p
                                 role="alert"
-                                className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+                                className="whitespace-pre-line rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                             >
-                                {error}
+                                {displayedError}
                             </p>
                         )}
-                    </div>
+                    </fieldset>
 
                     {/* Footer */}
                     <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-gray-50 p-6">
                         <button
                             type="button"
-                            onClick={onClose}
-                            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                            onClick={handleClose}
+                            disabled={isSaving}
+                            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Abbrechen
                         </button>
 
                         <button
                             type="submit"
-                            className="flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-700"
+                            disabled={isSaving}
+                            className="flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            <Save size={18} />
+                            {isSaving ? (
+                                <LoaderCircle
+                                    size={18}
+                                    className="animate-spin"
+                                />
+                            ) : (
+                                <Save size={18} />
+                            )}
 
-                            {isEditing
-                                ? "Änderungen speichern"
-                                : "Kunde speichern"}
+                            {isSaving
+                                ? "Wird gespeichert..."
+                                : isEditing
+                                    ? "Änderungen speichern"
+                                    : "Kunde speichern"}
                         </button>
                     </div>
                 </form>

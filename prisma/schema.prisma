@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DeviceStatus {
+  OPERATIONAL
+  INSPECTION_DUE
+  DEFECTIVE
+}
+
+enum DeviceCategory {
+  IT_EQUIPMENT
+  POWER_TOOLS
+  OFFICE_EQUIPMENT
+  PRODUCTION_EQUIPMENT
+  OTHER
+}
+
+enum InspectionStatus {
+  PASSED
+  PENDING
+  FAILED
+}
+
+enum InspectionType {
+  INITIAL
+  PERIODIC
+  FOLLOW_UP
+}
+
+model Customer {
+  id            String         @id @default(uuid())
+  companyName   String
+  contactPerson String
+  email         String         @default("")
+  phone         String         @default("")
+  street        String         @default("")
+  postalCode    String         @default("")
+  city          String         @default("")
+  status        CustomerStatus @default(ACTIVE)
+
+  devices Device[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyName])
+  @@index([status])
+  @@map("customers")
+}
+
+model Device {
+  id              String         @id @default(uuid())
+  customerId      String
+  name            String
+  inventoryNumber String         @unique
+  serialNumber    String         @default("")
+  manufacturer    String         @default("")
+  model           String         @default("")
+  category        DeviceCategory
+  location        String         @default("")
+  lastInspection  DateTime?      @db.Date
+  nextInspection  DateTime?      @db.Date
+  status          DeviceStatus   @default(INSPECTION_DUE)
+  notes           String         @default("")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  inspections Inspection[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@index([category])
+  @@index([nextInspection])
+  @@map("devices")
+}
+
+model Inspection {
+  id                 String           @id @default(uuid())
+  deviceId           String
+  inspectionNumber   String           @unique
+  type               InspectionType
+  inspectionDate     DateTime         @db.Date
+  nextInspectionDate DateTime?        @db.Date
+  inspector          String           @default("")
+  status             InspectionStatus @default(PENDING)
+  findings           String           @default("")
+  measures           String           @default("")
+  notes              String           @default("")
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([deviceId])
+  @@index([status])
+  @@index([type])
+  @@index([inspectionDate])
+  @@index([nextInspectionDate])
+  @@map("inspections")
+}
