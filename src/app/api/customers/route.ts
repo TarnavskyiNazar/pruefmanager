@@ -1,7 +1,7 @@
-
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth } from "@/lib/api-auth";
 
 import {
     mapCustomer,
@@ -15,8 +15,12 @@ export const runtime = "nodejs";
 // GET /api/customers
 // Get all customers
 
-export async function GET() {
-    try {
+export async function GET(request: Request) {    try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const customers = await prisma.customer.findMany({
             include: {
                 _count: {
@@ -53,6 +57,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         let body: unknown;
 
         try {

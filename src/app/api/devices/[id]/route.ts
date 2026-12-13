@@ -1,7 +1,7 @@
-
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth } from "@/lib/api-auth";
 import { deviceSchema } from "@/lib/validation";
 
 import {
@@ -13,6 +13,8 @@ import {
 
 import { Prisma } from "@/generated/prisma/client";
 
+export const runtime = "nodejs";
+
 interface RouteContext {
     params: Promise<{ id: string }>;
 }
@@ -20,10 +22,14 @@ interface RouteContext {
 // GET /api/devices/[id]
 
 export async function GET(
-    _request: Request,
-    { params }: RouteContext
+request: Request,    { params }: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await params;
 
         const device = await prisma.device.findUnique({
@@ -57,6 +63,11 @@ export async function PUT(
     { params }: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await params;
 
         const body = await request.json().catch(() => null);
@@ -203,10 +214,14 @@ export async function PUT(
 // DELETE /api/devices/[id]
 
 export async function DELETE(
-    _request: Request,
-    { params }: RouteContext
+request: Request,    { params }: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await params;
 
         const device = await prisma.device.findUnique({

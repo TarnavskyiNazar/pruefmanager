@@ -1,4 +1,3 @@
-
 import {
     Bell,
     Search,
@@ -9,16 +8,38 @@ import {
 interface HeaderProps {
     title?: string;
     subtitle?: string;
+    userName: string;
     isMenuOpen: boolean;
     onMenuClick: () => void;
+}
+
+function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+
+    if (parts.length === 0) {
+        return "?";
+    }
+
+    if (parts.length === 1) {
+        return parts[0].slice(0, 2).toUpperCase();
+    }
+
+    return (
+        parts[0][0] +
+        parts[parts.length - 1][0]
+    ).toUpperCase();
 }
 
 export default function Header({
     title = "Übersicht",
     subtitle = "Verwalten Sie Ihre Prüfungen",
+    userName,
     isMenuOpen,
     onMenuClick,
 }: HeaderProps) {
+    const displayName = userName.trim() || "Benutzer";
+    const initials = getInitials(displayName);
+
     return (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-4 sm:gap-4 sm:px-6 lg:px-8">
 
@@ -79,13 +100,20 @@ export default function Header({
                 {/* User profile */}
                 <div className="flex items-center gap-3 border-l border-gray-200 pl-2 sm:pl-4">
 
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-sm font-semibold text-orange-700 sm:h-10 sm:w-10 sm:text-base">
-                        NT
+                    <div
+                        title={displayName}
+                        aria-label={displayName}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-sm font-semibold text-orange-700 sm:h-10 sm:w-10 sm:text-base"
+                    >
+                        {initials}
                     </div>
 
-                    <div className="hidden sm:block">
-                        <p className="text-sm font-semibold text-gray-900">
-                            Nazar
+                    <div className="hidden min-w-0 max-w-40 sm:block">
+                        <p
+                            title={displayName}
+                            className="truncate text-sm font-semibold text-gray-900"
+                        >
+                            {displayName}
                         </p>
 
                         <p className="text-xs text-gray-500">
@@ -95,7 +123,7 @@ export default function Header({
 
                     <ChevronDown
                         size={16}
-                        className="hidden text-gray-400 sm:block"
+                        className="hidden shrink-0 text-gray-400 sm:block"
                     />
                 </div>
             </div>

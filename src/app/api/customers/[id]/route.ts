@@ -1,9 +1,9 @@
-
 import { NextResponse } from "next/server";
 
 import { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth } from "@/lib/api-auth";
 
 import {
     mapCustomer,
@@ -36,6 +36,11 @@ export async function GET(
     { params }: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await params;
 
         const customer = await prisma.customer.findUnique({
@@ -77,6 +82,11 @@ export async function PUT(
     { params }: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await params;
 
         let body: unknown;
@@ -167,6 +177,11 @@ export async function DELETE(
     { params }: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await params;
 
         await prisma.customer.delete({

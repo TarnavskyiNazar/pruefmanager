@@ -1,10 +1,11 @@
-
 "use client";
 
 import { useState, type ReactNode } from "react";
 
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
+
+import { useCurrentUser } from "@/context/UserContext";
 
 interface DashboardLayoutProps {
     children: ReactNode;
@@ -19,6 +20,8 @@ export default function DashboardLayout({
 }: DashboardLayoutProps) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+    const user = useCurrentUser();
+
     return (
         <div className="flex min-h-screen bg-gray-100">
             <Sidebar
@@ -30,6 +33,7 @@ export default function DashboardLayout({
                 <Header
                     title={title}
                     subtitle={subtitle}
+                    userName={user.name}
                     isMenuOpen={isSidebarOpen}
                     onMenuClick={() => setIsSidebarOpen(true)}
                 />

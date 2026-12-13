@@ -1,8 +1,11 @@
-
 "use client";
+
+import { useRef, useState } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
+import { signOut } from "next-auth/react";
 
 import {
     LayoutDashboard,
@@ -15,6 +18,7 @@ import {
     LogOut,
     ShieldCheck,
     X,
+    LoaderCircle,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -66,6 +70,38 @@ export default function Sidebar({
     onClose,
 }: SidebarProps) {
     const pathname = usePathname();
+
+    const [isSigningOut, setIsSigningOut] = useState(false);
+    const [logoutError, setLogoutError] = useState("");
+
+    const signingOutRef = useRef(false);
+
+    async function handleLogout() {
+        if (signingOutRef.current) {
+            return;
+        }
+
+        signingOutRef.current = true;
+
+        setIsSigningOut(true);
+        setLogoutError("");
+
+        try {
+            await signOut({
+                redirect: true,
+                redirectTo: "/login",
+            });
+        } catch (error) {
+            console.error("Logout failed:", error);
+
+            setLogoutError(
+                "Die Abmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+            );
+
+            signingOutRef.current = false;
+            setIsSigningOut(false);
+        }
+    }
 
     return (
         <>
@@ -164,8 +200,8 @@ export default function Sidebar({
                                         isActive ? "page" : undefined
                                     }
                                     className={`${baseClassName} ${isActive
-                                        ? "bg-orange-600 text-white"
-                                        : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                                            ? "bg-orange-600 text-white"
+                                            : "text-gray-400 hover:bg-gray-800 hover:text-white"
                                         }`}
                                 >
                                     <Icon size={20} />
@@ -188,14 +224,39 @@ export default function Sidebar({
                             <span>Einstellungen</span>
                         </button>
 
+                        {/* Logout */}
                         <button
                             type="button"
-                            disabled
-                            className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-4 py-3 text-sm text-gray-400"
+                            onClick={handleLogout}
+                            disabled={isSigningOut}
+                            aria-busy={isSigningOut}
+                            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-400 transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            <LogOut size={20} />
-                            <span>Abmelden</span>
+                            {isSigningOut ? (
+                                <LoaderCircle
+                                    size={20}
+                                    className="animate-spin"
+                                />
+                            ) : (
+                                <LogOut size={20} />
+                            )}
+
+                            <span>
+                                {isSigningOut
+                                    ? "Abmeldung läuft..."
+                                    : "Abmelden"}
+                            </span>
                         </button>
+
+                        {/* Logout error */}
+                        {logoutError && (
+                            <p
+                                role="alert"
+                                className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400"
+                            >
+                                {logoutError}
+                            </p>
+                        )}
                     </div>
                 </nav>
 

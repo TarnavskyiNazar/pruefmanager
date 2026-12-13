@@ -1,7 +1,7 @@
-
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth } from "@/lib/api-auth";
 
 import {
     mapInspection,
@@ -17,6 +17,8 @@ import {
     syncDevicesInspection,
 } from "@/lib/inspection-sync";
 
+export const runtime = "nodejs";
+
 interface RouteContext {
     params: Promise<{
         id: string;
@@ -30,6 +32,11 @@ export async function GET(
     context: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await context.params;
 
         const inspection = await prisma.inspection.findUnique({
@@ -67,6 +74,11 @@ export async function PUT(
     context: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await context.params;
 
         const body = await request.json().catch(() => null);
@@ -286,6 +298,11 @@ export async function DELETE(
     context: RouteContext
 ) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const { id } = await context.params;
 
         await prisma.$transaction(

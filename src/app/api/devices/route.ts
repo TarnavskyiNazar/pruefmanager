@@ -1,11 +1,9 @@
-
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth } from "@/lib/api-auth";
 
-import {
-    deviceSchema,
-} from "@/lib/validation";
+import { deviceSchema } from "@/lib/validation";
 
 import {
     mapDevice,
@@ -16,10 +14,16 @@ import {
 
 import { Prisma } from "@/generated/prisma/client";
 
+export const runtime = "nodejs";
+
 // GET /api/devices
 
-export async function GET() {
-    try {
+export async function GET(request: Request) {    try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const devices = await prisma.device.findMany({
             orderBy: {
                 name: "asc",
@@ -47,6 +51,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const body = await request.json().catch(() => null);
 
         const result = deviceSchema.safeParse(body);

@@ -1,7 +1,7 @@
-
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth } from "@/lib/api-auth";
 
 import {
     mapInspection,
@@ -14,10 +14,16 @@ import { inspectionSchema } from "@/lib/validation";
 
 import { syncDeviceInspection } from "@/lib/inspection-sync";
 
+export const runtime = "nodejs";
+
 // GET /api/inspections
 
-export async function GET() {
-    try {
+export async function GET(request: Request) {    try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const inspections = await prisma.inspection.findMany({
             orderBy: [
                 { inspectionDate: "desc" },
@@ -44,6 +50,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
+const authorization = await requireApiAuth(request);
+        if (!authorization.authorized) {
+            return authorization.response;
+        }
+
         const body = await request.json().catch(() => null);
 
         const validation = inspectionSchema.safeParse(body);
